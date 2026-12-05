@@ -122,11 +122,13 @@ function unlock(){
 ['touchend','pointerup','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{capture:true,passive:true}));
 document.addEventListener('visibilitychange',()=>{const a=window.__AC;if(!document.hidden&&a&&a.state!=='running'){try{a.resume()}catch(e){}}});
 const player=new Audio();player.preload='auto';
-const bufs={},loading={};
+const bufs={},loading={};let VBASE='vo/';
 function loadBuf(id){
   if(bufs[id])return Promise.resolve(bufs[id]);if(loading[id])return loading[id];
   const a=AC();if(!a||!window.fetch)return Promise.reject(new Error('no web audio'));
-  loading[id]=fetch('vo/'+id+'.mp3').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+  // voice files normally live in a "vo" folder; if they were uploaded next to index.html instead, use them from there
+  const get=base=>fetch(base+id+'.mp3').then(r=>{if(!r.ok)throw new Error(r.status);VBASE=base;return r.arrayBuffer()});
+  loading[id]=get(VBASE).catch(e=>{const alt=VBASE==='vo/'?'':'vo/';return get(alt)})
     .then(b=>new Promise((res,rej)=>{const p=a.decodeAudioData(b,res,rej);if(p&&p.catch)p.catch(rej)}))
     .then(buf=>{bufs[id]=buf;return buf}).catch(e=>{delete loading[id];throw e});
   return loading[id]}
@@ -136,7 +138,7 @@ function text(id,vars){const l=L[id];if(!l)return id;return l[1].replace(/\{(\w+
 function stop(){gen++;if(src){try{src.onended=null;src.stop()}catch(e){}src=null}try{player.pause()}catch(e){}if(curRes){const r=curRes;curRes=null;r()}}
 function viaElement(id,my,res){
   player.onended=()=>res();player.onerror=()=>res();
-  try{player.src='vo/'+id+'.mp3';player.currentTime=0;const p=player.play();if(p&&p.catch)p.catch(e=>{if(!(e&&e.name==='AbortError'))res()})}catch(e){res()}
+  try{player.src=VBASE+id+'.mp3';player.currentTime=0;const p=player.play();if(p&&p.catch)p.catch(e=>{if(!(e&&e.name==='AbortError'))res()})}catch(e){res()}
   setTimeout(()=>{if(my===gen&&player.paused)res()},15000)}
 function playOne(id,vars,my){return new Promise(res0=>{
   let done=false;const res=()=>{if(done)return;done=true;if(curRes===res)curRes=null;res0()};
