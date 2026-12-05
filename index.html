@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:10px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="games.css">
+<link rel="stylesheet" href="games.css?v=6">
 </head>
 <body>
 <div class="rot" id="rot" role="dialog" aria-label="Turn your phone sideways"><div class="ph"></div><h2>Turn your phone sideways!</h2><p>The hero adventure plays best with the phone on its side. If it doesn't turn, switch off rotation lock.</p><button id="rotok">Play like this</button></div>
@@ -673,8 +673,8 @@ html.nofs .sfull,html.isfs .sfull{display:none!important}
 .speed{animation:none!important}
 @media (pointer:coarse){.card{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(14,15,26,.97)}}
 </style>
-<script src="vo.js"></script>
-<script src="games.js"></script>
+<script src="vo.js?v=6"></script>
+<script src="games.js?v=6"></script>
 <script>
 {
 const POS={red:{x:312,y:495,w:400,h:386},blue:{x:784,y:546,w:360,h:352},green:{x:1278,y:517,w:400,h:375}};
@@ -703,7 +703,7 @@ $('#gifts').innerHTML=Object.entries(POS).map(([k,p],i)=>`<button class="gift" d
 {let h='';for(let i=0;i<34;i++)h+=`<i style="--l:${Math.random()*100}%;--t:${10+Math.random()*75}%;--z:${(1.5+Math.random()*2.5).toFixed(1)}px;--s:${5+Math.random()*6}s;--d:-${(Math.random()*6).toFixed(1)}s;--dx:${(Math.random()*60-30).toFixed(0)}px;--dy:${(Math.random()*-50-10).toFixed(0)}px"></i>`;$('#dust').innerHTML=h}
 
 let ac=null;
-['touchend','pointerdown','click','keydown'].forEach(ev=>addEventListener(ev,()=>{const a=actx();if(a&&!a.__u){a.__u=1;try{const b=a.createBuffer(1,1,22050),src=a.createBufferSource();src.buffer=b;src.connect(a.destination);src.start(0)}catch(e){}}},{capture:true,passive:true}));
+['touchend','click','keydown'].forEach(ev=>addEventListener(ev,()=>{const a=actx();if(a&&!a.__u){a.__u=1;try{const b=a.createBuffer(1,1,22050),src=a.createBufferSource();src.buffer=b;src.connect(a.destination);src.start(0)}catch(e){}}},{capture:true,passive:true}));
 document.getElementById('rotok').addEventListener('click',()=>document.documentElement.classList.add('rot-ok'));
 const actx=()=>{try{ac=ac||window.__AC||(window.__AC=new(window.AudioContext||window.webkitAudioContext)());if(ac.state!=='running')ac.resume();return ac}catch(e){return null}};
 function tone(f,t,d,type,v){const a=actx();if(!a||!st.sound)return;const o=a.createOscillator(),g=a.createGain(),n=a.currentTime+t;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v||.14,n+.02);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(a.destination);o.start(n);o.stop(n+d+.05)}
@@ -715,7 +715,7 @@ function sweep(a,b,d,type,v){const x=actx();if(!x||!st.sound)return;const o=x.cr
 const thump=()=>{sweep(220,60,.18,'square',.08);tone(90,0,.15,'sine',.12)};
 const zap=()=>sweep(300,1600,.25,'sawtooth',.05),meow=()=>{sweep(700,1100,.15,'sine',.08);setTimeout(()=>sweep(1100,600,.35,'sine',.08),150)};
 const shimmer=()=>[1568,1319,1760,2093].forEach((f,i)=>tone(f,i*.12,.5,'sine',.06));
-function speak(ids){if(!st.sound||!window.VOICE)return;VOICE.say(ids,{name:st.name},()=>st.sound)}
+function speak(ids){if(!window.VOICE)return;if(!st.sound){VOICE.dbg&&VOICE.dbg('sound is switched OFF in the game');return}VOICE.say(ids,{name:st.name},()=>st.sound)}
 const VO=ids=>speak(ids);
 const hush=()=>{try{VOICE.stop()}catch(e){}};
 

@@ -108,18 +108,22 @@ const RECORDED=new Set(Object.keys(L));
 const SILENT='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAABQAAAkAAgICAgICAgICAgICAgICAgICAgKCgoKCgoKCgoKCgoKCgoKCgoKCgwMDAwMDAwMDAwMDAwMDAwMDAwMDg4ODg4ODg4ODg4ODg4ODg4ODg4P//////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQEUAAAAAAAAAJAvfcVLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVV/+MYxDsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxLEAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxMQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 const isIOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function AC(){try{if(!window.__AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;window.__AC=new C()}return window.__AC}catch(e){return null}}
-let unlocked=false,keepAlive=null;
-function unlock(){
+let htmlUnlocked=false,keepAlive=null;
+const DBG=/[?&]debug/.test(location.search);let dbgBox=null;const dbgLines=[];
+function dbg(m){if(!DBG)return;dbgLines.push(m);if(dbgLines.length>7)dbgLines.shift();
+  if(!dbgBox){dbgBox=document.createElement('pre');dbgBox.style.cssText='position:fixed;left:6px;top:6px;z-index:99999;margin:0;padding:6px 8px;max-width:70vw;background:rgba(0,0,0,.78);color:#7CFC8A;font:11px/1.35 monospace;border-radius:6px;pointer-events:none;white-space:pre-wrap';(document.querySelector('.player')||document.documentElement).appendChild(dbgBox)}
+  const a=window.__AC;dbgBox.textContent='sound engine: '+(a?a.state:'none')+'  |  voices from: '+(VBASE||'main folder')+'\n'+dbgLines.join('\n')}
+function unlock(e){
+  // iPhone/iPad: play even with the ring/silent switch on (set before any sound starts)
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(err){}
   const a=AC();
-  if(a){if(a.state!=='running'){try{a.resume()}catch(e){}}
-    if(!unlocked){try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0)}catch(e){}}}
-  if(unlocked)return;unlocked=true;
-  // iPhone/iPad: let sound play even when the ring/silent switch is on
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  if(isIOS&&!navigator.audioSession){try{keepAlive=new Audio(SILENT);keepAlive.loop=true;keepAlive.setAttribute('playsinline','');const p=keepAlive.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
-  try{player.src=SILENT;const p=player.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  if(a){if(a.state!=='running'){try{const p=a.resume();if(p&&p.then)p.then(()=>dbg('engine started on '+(e&&e.type)),err=>dbg('engine blocked: '+err))}catch(err){}}
+    try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0)}catch(err){}}
+  if(htmlUnlocked)return;htmlUnlocked=true;
+  if(isIOS&&!navigator.audioSession){try{keepAlive=new Audio(SILENT);keepAlive.loop=true;keepAlive.setAttribute('playsinline','');const p=keepAlive.play();if(p&&p.catch)p.catch(()=>{})}catch(err){}}
+  try{player.src=SILENT;const p=player.play();if(p&&p.catch)p.catch(()=>{})}catch(err){}
 }
-['touchend','pointerup','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{capture:true,passive:true}));
+['touchend','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{capture:true,passive:true}));
 document.addEventListener('visibilitychange',()=>{const a=window.__AC;if(!document.hidden&&a&&a.state!=='running'){try{a.resume()}catch(e){}}});
 const player=new Audio();player.preload='auto';
 const bufs={},loading={};let VBASE='vo/';
@@ -130,7 +134,7 @@ function loadBuf(id){
   const get=base=>fetch(base+id+'.mp3').then(r=>{if(!r.ok)throw new Error(r.status);VBASE=base;return r.arrayBuffer()});
   loading[id]=get(VBASE).catch(e=>{const alt=VBASE==='vo/'?'':'vo/';return get(alt)})
     .then(b=>new Promise((res,rej)=>{const p=a.decodeAudioData(b,res,rej);if(p&&p.catch)p.catch(rej)}))
-    .then(buf=>{bufs[id]=buf;return buf}).catch(e=>{delete loading[id];throw e});
+    .then(buf=>{bufs[id]=buf;return buf}).catch(e=>{delete loading[id];dbg('could not load '+id+': '+(e&&e.message||e));throw e});
   return loading[id]}
 function warm(id){if(RECORDED.has(id))loadBuf(id).catch(()=>{})}
 let gen=0,curRes=null,src=null;
@@ -142,14 +146,14 @@ function viaElement(id,my,res){
   setTimeout(()=>{if(my===gen&&player.paused)res()},15000)}
 function playOne(id,vars,my){return new Promise(res0=>{
   let done=false;const res=()=>{if(done)return;done=true;if(curRes===res)curRes=null;res0()};
-  if(my!==gen||!RECORDED.has(id))return res();curRes=res;
+  if(my!==gen||!RECORDED.has(id))return res();curRes=res;dbg('line '+id);
   loadBuf(id).then(buf=>{
     if(done||my!==gen)return res();
     const a=AC();if(a.state!=='running'){try{a.resume()}catch(e){}}
     const s=a.createBufferSource();s.buffer=buf;s.connect(a.destination);s.onended=()=>{if(src===s)src=null;res()};
-    src=s;s.start(0);setTimeout(res,(buf.duration+2)*1000);
+    src=s;s.start(0);dbg('playing '+id+' ('+buf.duration.toFixed(1)+'s)');setTimeout(res,(buf.duration+2)*1000);
   }).catch(()=>{if(!done&&my===gen)viaElement(id,my,res)});
 })}
 async function say(ids,vars,on){stop();const my=gen;ids=[].concat(ids);ids.forEach(warm);for(const id of ids){if(my!==gen)return;if(on&&!on())return;await playOne(id,vars,my);await new Promise(r=>setTimeout(r,180))}}
-window.VOICE={say,stop,text,warm,_p:player,lines:L,speaker:id=>L[id]&&L[id][0]};
+window.VOICE={say,stop,text,warm,dbg,_p:player,lines:L,speaker:id=>L[id]&&L[id][0]};
 })();
