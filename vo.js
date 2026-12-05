@@ -103,51 +103,51 @@ const L={
 };
 // Every line has a studio recording at vo/<ID>.mp3 (Magnific / ElevenLabs voices, recorded with the name "Asser").
 const RECORDED=new Set(Object.keys(L));
-// One reusable audio element, unlocked on the first tap, so phones keep playing lines that start after a timer.
-const player=new Audio();player.preload='auto';
+/* Lines play through Web Audio: once the first tap unlocks it, every later line can start on a timer,
+   in Safari, in a home-screen app on iPhone/iPad, and on Android. An <audio> element is the fallback. */
 const SILENT='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAABQAAAkAAgICAgICAgICAgICAgICAgICAgKCgoKCgoKCgoKCgoKCgoKCgoKCgwMDAwMDAwMDAwMDAwMDAwMDAwMDg4ODg4ODg4ODg4ODg4ODg4ODg4P//////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQEUAAAAAAAAAJAvfcVLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVV/+MYxDsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxLEAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxMQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
-let unlocked=false;
-function unlock(){if(unlocked)return;unlocked=true;try{player.src=SILENT;const p=player.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
-['pointerdown','touchend','keydown','click'].forEach(ev=>addEventListener(ev,unlock,true));
-const cache={};function warm(id){if(cache[id]||!RECORDED.has(id))return;const a=new Audio();a.preload='auto';a.src='vo/'+id+'.mp3';cache[id]=a}
-
-let voices=[],picked={};
-const MALE=/(daniel|arthur|oliver|george|ryan|guy|thomas|aaron|alex\b|fred|rishi|david|mark|james|tom\b|gordon|lee\b|reed|eddy|rocko|ralph|junior|male|christopher|eric|roger|brian|andrew|william|liam)/i;
-const FEMALE=/(samantha|victoria|karen|moira|tessa|fiona|veena|zira|susan|female|kate|serena|allison|ava\b|nicky|catherine|martha|sandy|shelley|flo\b|grandma|kathy|princess|jenny|aria|emma|libby|sonia|natasha|zoe|joanna|salli|kimberly|ivy|amy\b|olivia|hazel|heera)/i;
-function load(){try{voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));picked={}}catch(e){voices=[]}}
-if('speechSynthesis' in window){load();try{speechSynthesis.onvoiceschanged=load}catch(e){}}
-function choose(kind){
-  if(picked[kind]!==undefined)return picked[kind];
-  const males=voices.filter(v=>MALE.test(v.name)&&!FEMALE.test(v.name)),neutral=voices.filter(v=>!FEMALE.test(v.name));
-  const pref={nar:/(daniel|arthur|oliver|george|ryan|uk english male|guy|christopher)/i,hulk:/(fred|rocko|ralph|eddy|reed|tom\b|aaron|david)/i,ironman:/(alex\b|aaron|guy|andrew|thomas|david|mark)/i,spidey:/(rishi|junior|eric|liam|aaron|alex\b)/i,asser:/(junior|rishi|eric)/i}[kind];
-  let v=males.find(x=>pref&&pref.test(x.name))||null;
-  if(!v){const pool=males.length?males:neutral;const order=['nar','hulk','ironman','spidey','asser'];v=pool[order.indexOf(kind)%Math.max(1,pool.length)]||pool[0]||null}
-  if(kind!=='nar'&&v&&picked.nar&&v===picked.nar){const alt=(males.length?males:neutral).find(x=>x!==picked.nar);if(alt)v=alt}
-  return picked[kind]=v;
+const isIOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function AC(){try{if(!window.__AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;window.__AC=new C()}return window.__AC}catch(e){return null}}
+let unlocked=false,keepAlive=null;
+function unlock(){
+  const a=AC();
+  if(a){if(a.state!=='running'){try{a.resume()}catch(e){}}
+    if(!unlocked){try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0)}catch(e){}}}
+  if(unlocked)return;unlocked=true;
+  // iPhone/iPad: let sound play even when the ring/silent switch is on
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(isIOS&&!navigator.audioSession){try{keepAlive=new Audio(SILENT);keepAlive.loop=true;keepAlive.setAttribute('playsinline','');const p=keepAlive.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+  try{player.src=SILENT;const p=player.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
 }
-const TONE={nar:{p:1,r:.93},asser:{p:1.5,r:1.02},hulk:{p:.55,r:.84},ironman:{p:.9,r:1},spidey:{p:1.2,r:1.08}};
-let queue=[],playing=null,audio=null,gen=0,curRes=null;
+['touchend','pointerup','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{const a=window.__AC;if(!document.hidden&&a&&a.state!=='running'){try{a.resume()}catch(e){}}});
+const player=new Audio();player.preload='auto';
+const bufs={},loading={};
+function loadBuf(id){
+  if(bufs[id])return Promise.resolve(bufs[id]);if(loading[id])return loading[id];
+  const a=AC();if(!a||!window.fetch)return Promise.reject(new Error('no web audio'));
+  loading[id]=fetch('vo/'+id+'.mp3').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+    .then(b=>new Promise((res,rej)=>{const p=a.decodeAudioData(b,res,rej);if(p&&p.catch)p.catch(rej)}))
+    .then(buf=>{bufs[id]=buf;return buf}).catch(e=>{delete loading[id];throw e});
+  return loading[id]}
+function warm(id){if(RECORDED.has(id))loadBuf(id).catch(()=>{})}
+let gen=0,curRes=null,src=null;
 function text(id,vars){const l=L[id];if(!l)return id;return l[1].replace(/\{(\w+)\}/g,(m,k)=>(vars&&vars[k]!=null)?vars[k]:m)}
-function stop(){gen++;queue=[];try{speechSynthesis.cancel()}catch(e){}try{player.pause()}catch(e){}audio=null;if(curRes){const r=curRes;curRes=null;r()}}
-function useRec(id){return RECORDED.has(id)&&!!L[id]}
-function tts(id,vars,spk,res){return res(); // robot (browser) voice switched off: every line has a studio recording
-
-  if(!('speechSynthesis' in window))return res();
-  try{const u=new SpeechSynthesisUtterance(text(id,vars).replace(/\s+/g,' ').trim());const v=choose(spk),t=TONE[spk]||TONE.nar;
-    if(v)u.voice=v;u.lang=(v&&v.lang)||'en-US';u.pitch=t.p;u.rate=t.r;u.onend=u.onerror=()=>res();speechSynthesis.speak(u);
-    setTimeout(res,Math.max(2500,u.text.length*95))}catch(e){res()}}
+function stop(){gen++;if(src){try{src.onended=null;src.stop()}catch(e){}src=null}try{player.pause()}catch(e){}if(curRes){const r=curRes;curRes=null;r()}}
+function viaElement(id,my,res){
+  player.onended=()=>res();player.onerror=()=>res();
+  try{player.src='vo/'+id+'.mp3';player.currentTime=0;const p=player.play();if(p&&p.catch)p.catch(e=>{if(!(e&&e.name==='AbortError'))res()})}catch(e){res()}
+  setTimeout(()=>{if(my===gen&&player.paused)res()},15000)}
 function playOne(id,vars,my){return new Promise(res0=>{
   let done=false;const res=()=>{if(done)return;done=true;if(curRes===res)curRes=null;res0()};
-  if(my!==gen)return res();curRes=res;const l=L[id];const spk=l?l[0]:'nar';
-  if(useRec(id)){
-    audio=player;let failed=false;
-    const fail=()=>{if(failed||done||my!==gen)return;failed=true;try{player.pause()}catch(e){}tts(id,vars,spk,res)};
-    player.onended=()=>res();player.onerror=fail;
-    try{player.src='vo/'+id+'.mp3';player.currentTime=0;const p=player.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='AbortError')return;fail()})}catch(e){fail()}
-    setTimeout(()=>{if(!done&&!failed&&my===gen&&player.paused)res()},15000);
-    return}
-  tts(id,vars,spk,res)
+  if(my!==gen||!RECORDED.has(id))return res();curRes=res;
+  loadBuf(id).then(buf=>{
+    if(done||my!==gen)return res();
+    const a=AC();if(a.state!=='running'){try{a.resume()}catch(e){}}
+    const s=a.createBufferSource();s.buffer=buf;s.connect(a.destination);s.onended=()=>{if(src===s)src=null;res()};
+    src=s;s.start(0);setTimeout(res,(buf.duration+2)*1000);
+  }).catch(()=>{if(!done&&my===gen)viaElement(id,my,res)});
 })}
-async function say(ids,vars,on){stop();const my=gen;ids=[].concat(ids);ids.slice(1).forEach(warm);for(const id of ids){if(my!==gen)return;if(on&&!on())return;await playOne(id,vars,my);await new Promise(r=>setTimeout(r,180))}}
+async function say(ids,vars,on){stop();const my=gen;ids=[].concat(ids);ids.forEach(warm);for(const id of ids){if(my!==gen)return;if(on&&!on())return;await playOne(id,vars,my);await new Promise(r=>setTimeout(r,180))}}
 window.VOICE={say,stop,text,warm,_p:player,lines:L,speaker:id=>L[id]&&L[id][0]};
 })();

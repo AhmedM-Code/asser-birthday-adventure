@@ -293,7 +293,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .cover[hidden]{display:none}
 .cover.out{animation:cvout .6s forwards}
 @keyframes cvout{to{opacity:0;transform:scale(1.08)}}
-.cvbg{position:absolute;inset:-4%;background:url(map.jpg) center/cover;filter:blur(3px) saturate(1.15) brightness(.62);animation:cvpan 18s ease-in-out infinite alternate}
+.cvbg{position:absolute;inset:-4%;background:url(cover-bg.jpg) center/cover;animation:cvpan 18s ease-in-out infinite alternate}
 @keyframes cvpan{to{transform:scale(1.08) translate(-2%,-1%)}}
 .cover::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 80% at 70% 55%,transparent 30%,rgba(10,6,40,.75));pointer-events:none}
 .cvl{position:relative;z-index:2;padding-left:6cqw}
@@ -581,7 +581,7 @@ h2 b{font-weight:400;color:var(--c)}
 .fin{position:absolute;inset:0;z-index:13;overflow:hidden;background:#140a06;display:none}
 .fin.on{display:block}
 .fin-cam{position:absolute;inset:0;animation:fcam 2.4s cubic-bezier(.2,.8,.2,1) both}
-@keyframes fcam{from{transform:scale(1.22);filter:brightness(2.2) saturate(.6)}to{transform:none;filter:none}}
+@keyframes fcam{from{transform:scale(1.22)}to{transform:none}}
 .fin-l{position:absolute;left:0;top:50%;width:100%;aspect-ratio:1920/1072;translate:0 -50%}
 .fin-l>img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none}
 .fin-bgw{animation:fbg 14s ease-in-out infinite alternate}
@@ -666,6 +666,13 @@ html.nofs .sfull,html.isfs .sfull{display:none!important}
 .iostip svg{width:1.3em;height:1.3em;flex:none;margin:0 2px -3px}
 .iostip button{flex:none;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:16px;line-height:1}
 </style>
+<style>
+/* ---------- smoother on phones and tablets: each moving layer is drawn once, then just moved ---------- */
+.frozen .world,.frozen .bgs,.frozen #gifts,.frozen .bob,.tw i,.mote,.dust i,.swirl,.hulk,.hero,.glow,.pm i,.cvbg,.cvh img,.cvas,.cvg,.cvsp i,.cvgo,
+.fin-cam,.fin-bgw,.fin-fgw,.fbal,.fbal i,.fglow,.ftw,.asser,.badge.cur,.spot.cur::before,.spot.cur::after{will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.speed{animation:none!important}
+@media (pointer:coarse){.card{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(14,15,26,.97)}}
+</style>
 <script src="vo.js"></script>
 <script src="games.js"></script>
 <script>
@@ -696,10 +703,9 @@ $('#gifts').innerHTML=Object.entries(POS).map(([k,p],i)=>`<button class="gift" d
 {let h='';for(let i=0;i<34;i++)h+=`<i style="--l:${Math.random()*100}%;--t:${10+Math.random()*75}%;--z:${(1.5+Math.random()*2.5).toFixed(1)}px;--s:${5+Math.random()*6}s;--d:-${(Math.random()*6).toFixed(1)}s;--dx:${(Math.random()*60-30).toFixed(0)}px;--dy:${(Math.random()*-50-10).toFixed(0)}px"></i>`;$('#dust').innerHTML=h}
 
 let ac=null;
-try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
 ['touchend','pointerdown','click','keydown'].forEach(ev=>addEventListener(ev,()=>{const a=actx();if(a&&!a.__u){a.__u=1;try{const b=a.createBuffer(1,1,22050),src=a.createBufferSource();src.buffer=b;src.connect(a.destination);src.start(0)}catch(e){}}},{capture:true,passive:true}));
 document.getElementById('rotok').addEventListener('click',()=>document.documentElement.classList.add('rot-ok'));
-const actx=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}};
+const actx=()=>{try{ac=ac||window.__AC||(window.__AC=new(window.AudioContext||window.webkitAudioContext)());if(ac.state!=='running')ac.resume();return ac}catch(e){return null}};
 function tone(f,t,d,type,v){const a=actx();if(!a||!st.sound)return;const o=a.createOscillator(),g=a.createGain(),n=a.currentTime+t;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v||.14,n+.02);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(a.destination);o.start(n);o.stop(n+d+.05)}
 const rumble=()=>{for(let i=0;i<7;i++)tone(100+i*14,i*.08,.14,'triangle',.12)};
 const chime=()=>[523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,i*.08,.7,'sine',.12));
@@ -959,11 +965,12 @@ function fGlows(){const G=[[49.9,39.5,7,'rgba(255,190,90,.9)','1.1s'],[44.8,50,3
   $('#ftw').innerHTML=h}
 fGlows();
 const fcv=$('#fconf'),fcx=fcv.getContext('2d');
-function fSize(){const r=fin.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);fcv.width=Math.max(1,r.width*d);fcv.height=Math.max(1,r.height*d)}
+const fLite=matchMedia('(pointer:coarse)').matches;
+function fSize(){const r=fin.getBoundingClientRect(),d=fLite?1:Math.min(2,window.devicePixelRatio||1);fcv.width=Math.max(1,r.width*d);fcv.height=Math.max(1,r.height*d)}
 function burst(x,y,n,spread,up){const W=fcv.width,H=fcv.height;for(let i=0;i<n;i++){const a=(-90+(Math.random()-.5)*spread+(up||0))*Math.PI/180,v=(.012+Math.random()*.02)*H;
   fParts.push({x:x*W,y:y*H,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:(.006+Math.random()*.008)*W,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:FCOL[i%FCOL.length],sh:Math.random()<.3?1:0,l:1})}}
 function fLoop(){const W=fcv.width,H=fcv.height;fcx.clearRect(0,0,W,H);
-  if(fParts.length<160&&Math.random()<.5)fParts.push({x:Math.random()*W,y:-20,vx:(Math.random()-.5)*.002*W,vy:.002*H,s:(.005+Math.random()*.007)*W,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:FCOL[(Math.random()*FCOL.length)|0],sh:Math.random()<.3?1:0,l:1});
+  if(fParts.length<(fLite?90:160)&&Math.random()<(fLite?.35:.5))fParts.push({x:Math.random()*W,y:-20,vx:(Math.random()-.5)*.002*W,vy:.002*H,s:(.005+Math.random()*.007)*W,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:FCOL[(Math.random()*FCOL.length)|0],sh:Math.random()<.3?1:0,l:1});
   for(const p of fParts){p.vy+=.00035*H;p.vx*=.985;p.vy=Math.min(p.vy,.006*H);p.x+=p.vx+Math.sin(p.r)*.6;p.y+=p.vy;p.r+=p.vr;
     fcx.save();fcx.translate(p.x,p.y);fcx.rotate(p.r);fcx.fillStyle=p.c;if(p.sh){fcx.beginPath();fcx.arc(0,0,p.s*.45,0,7);fcx.fill()}else{fcx.scale(1,Math.abs(Math.cos(p.r*1.7))+.15);fcx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2)}fcx.restore()}
   fParts=fParts.filter(p=>p.y<H+40);fRAF=requestAnimationFrame(fLoop)}
@@ -977,11 +984,11 @@ function fCheer(){fin.dataset.duck=1;musicVol();
 function finRun(){fT.forEach(clearTimeout);fT=[];const cam=fin.querySelector('.fin-cam');cam.style.animation='none';void cam.offsetWidth;cam.style.animation='';
   const f=document.createElement('div');f.className='fin-flash';fin.appendChild(f);setTimeout(()=>f.remove(),1100);
   const t=$('#ftitle');t.classList.remove('boing');t.querySelectorAll('span').forEach(s=>{s.style.animation='none';void s.offsetWidth;s.style.animation=''});fT.push(setTimeout(()=>t.classList.add('boing'),2800));
-  fanfare();fT.push(setTimeout(()=>{burst(.03,1,90,50,35);burst(.97,1,90,50,-35)},500),setTimeout(()=>{burst(.5,.25,70,360)},2200),setTimeout(fCheer,1400))}
+  fanfare();fT.push(setTimeout(()=>{burst(.03,1,fLite?55:90,50,35);burst(.97,1,fLite?55:90,50,-35)},500),setTimeout(()=>{burst(.5,.25,70,360)},2200),setTimeout(fCheer,1400))}
 function openFinale(){closeCard();hush();if(window.HeroGames)HeroGames.close();actx();
   st.prog=st.prog||{};st.prog[hero]=Math.max(st.prog[hero]||2,9);st.lastHero=hero;save();
   $('#ftname').textContent=(st.name||'Asser')+'!';const fm=$('#fmsg');fm.textContent=st.giftMsg||'';fm.hidden=!st.giftMsg;
-  makeBalloons($('#fblb'),14,false);makeBalloons($('#ffront'),7,true);
+  makeBalloons($('#fblb'),fLite?9:14,false);makeBalloons($('#ffront'),fLite?5:7,true);
   fin.classList.add('on');stage.classList.add('fin-on');fSize();fParts=[];cancelAnimationFrame(fRAF);fLoop();startMusic();finRun()}
 function closeFinale(){fT.forEach(clearTimeout);fT=[];hush();stopMusic();cancelAnimationFrame(fRAF);fParts=[];fin.classList.remove('on');stage.classList.remove('fin-on')}
 addEventListener('resize',()=>{if(fin.classList.contains('on'))fSize()});
@@ -1003,6 +1010,10 @@ if(isTouch){$('#cvgo').addEventListener('click',goFull);$('#cvc').addEventListen
 let tipOff=false;try{tipOff=localStorage.getItem('iosTipOff')==='1'}catch(e){}
 if(isIOS&&!fsOK&&!standalone&&!tipOff)$('#iostip').hidden=false;
 $('#iostipx').addEventListener('click',e=>{e.stopPropagation();$('#iostip').hidden=true;try{localStorage.setItem('iosTipOff','1')}catch(e){}});
+
+/* ---------- warm up pictures in the background so scenes open without a stutter ---------- */
+(function(){const L=["asser-green.webp", "asser-red.webp", "asser.webp", "blue.webp", "cover-bg.jpg", "fin-bg.jpg", "fin-fg.webp", "g-maze.jpg", "g-memory.jpg", "g-rescue.jpg", "g-wires.jpg", "green.webp", "last.jpg", "last_blur.jpg", "map.jpg", "p2-blue.jpg", "p2-hulk.webp", "p2-ironman.webp", "p2-red.jpg", "p2-scene2.jpg", "p2-scene3.jpg", "p2-spidey.webp", "p2-swirl.webp", "p4-crystal-blue.jpg", "p4-crystal-green.jpg", "p4-crystal-red.jpg", "p4-mission.jpg", "p4-mission2.jpg", "p4-suit.jpg", "poster.jpg", "pw-fly.jpg", "pw-speed.jpg", "pw-strength.jpg", "red.webp", "tok-boy.jpg", "tok-hulk.jpg", "tok-ironman.jpg", "tok-spidey.jpg"];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.decoding='async';im.onload=im.onerror=()=>setTimeout(next,60);im.src=L[i++]};
+  const go=()=>{for(let k=0;k<3;k++)next()};if(document.readyState==='complete')setTimeout(go,2500);else addEventListener('load',()=>setTimeout(go,2500))})();
 }
 </script>
 </body>
